@@ -5,8 +5,8 @@ globalThis.CM = globalThis.CM || {};
   const last = {};
   const S = {
     on: true,
-    unlock() {
-      try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) { /* no audio on this device */ }
+    unlock() {   // not only 'suspended': an iPhone says 'interrupted' after a call
+      try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') { const p = ctx.resume(); if (p) p.catch(() => {}); } } catch (e) { /* no audio on this device */ }
     },
     tone(f, at, dur, type = 'sine', vol = 0.12, to = f) {
       const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();

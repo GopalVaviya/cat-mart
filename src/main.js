@@ -7,8 +7,9 @@
   CM.speed = speed === null ? 1 : Math.max(0.1, Math.min(10, speed));
   CM.paused = false;
 
-  let saved = null;
-  if (!testing) try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* no save, or a damaged one: new game */ }
+  // `mine` = the save as this tab last read or wrote it. When it is different now, another tab played on: this one must not overwrite that.
+  let saved = null, mine = null;
+  if (!testing) try { mine = localStorage.getItem(KEY); saved = JSON.parse(mine); } catch (e) { /* no save, or a damaged one: new game */ }
   const state = saved && saved.v === 1 ? saved : CM.levelState(le === null ? 1 : le);
   if (cash !== null) state.cash = cash;
   if (owner !== null) state.owner = { level: owner };
@@ -19,7 +20,12 @@
   CM.sim = new CM.Sim(state);
   CM.testLevel = testing ? CM.sim.level : 0;
   let wiped = false;
-  CM.saveNow = () => { if (!testing && !wiped) try { localStorage.setItem(KEY, JSON.stringify(CM.sim.save())); } catch (e) { /* storage blocked or full */ } };
+  const outdated = () => { try { return !testing && !wiped && localStorage.getItem(KEY) !== mine; } catch (e) { return false; /* storage blocked */ } };
+  CM.saveNow = () => { if (!testing && !wiped && !outdated()) try { const s = JSON.stringify(CM.sim.save()); localStorage.setItem(KEY, s); mine = s; } catch (e) { /* storage blocked or full */ } };
+  CM.saveNow();   // the tab opened last is the one that saves
+  // back in a tab that is behind: load the newest game
+  const catchUp = () => { if (!document.hidden && outdated()) { wiped = true; location.reload(); } };
+  for (const t of ['focus', 'pageshow', 'pointerdown', 'keydown']) addEventListener(t, catchUp);
   CM.restart = () => { wiped = true; if (!testing) try { localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ } location.reload(); };
   try { CM.Sound.on = localStorage.getItem('catmart.sound') !== '0'; } catch (e) { /* storage blocked */ }
 
@@ -28,7 +34,7 @@
   for (const t of ['pointerdown', 'pointerup', 'keydown']) addEventListener(t, () => CM.Sound.unlock());
   setInterval(CM.saveNow, 3000);
   addEventListener('pagehide', CM.saveNow);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { CM.saveNow(); CM.Input.reset(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { CM.saveNow(); CM.Input.reset(); } else catchUp(); });
 
   await Promise.race([document.fonts.load('600 20px CatFont'), new Promise((r) => setTimeout(r, 2000))]).catch(() => {});
   CM.textures = await CM.loadArt(CM.FONT_CSS);

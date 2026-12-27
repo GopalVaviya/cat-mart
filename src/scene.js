@@ -4,12 +4,13 @@ globalThis.CM = globalThis.CM || {};
   const C = CM.CFG, RES = 2;   // pictures are drawn at 2x so they stay sharp
   const FONT = 'CatFont, "Trebuchet MS", sans-serif', INK = '#53304a';
 
-  const BIG = new Set(['floor', 'wall', 'front', 'garden']);
+  const BIG = new Set(['floor', 'wall', 'front', 'garden']), PAGE = {};   // PAGE: picture -> the atlas page it is on
+  const PAGE_H = 4000;   // older phones cannot show textures above 4096
   CM.RES = RES;
   /** Shows picture `key` on an existing image. */
-  CM.tex = (img, key) => { if (img.key === key) return img; img.key = key; return BIG.has(key) ? img.setTexture(key) : img.setTexture('atlas', key); };
+  CM.tex = (img, key) => { if (img.key === key) return img; img.key = key; return BIG.has(key) ? img.setTexture(key) : img.setTexture(PAGE[key], key); };
 
-  /** SVG text -> canvases. Small pictures are packed into one atlas. */
+  /** SVG text -> canvases. Small pictures are packed into atlas pages. */
   CM.loadArt = async function (fontCss) {
     const pics = await Promise.all(Object.entries(CM.ART).map(async ([key, a]) => {
       const svg = key === 'front' && fontCss ? a.svg.replace('<defs>', `<style>${fontCss}</style><defs>`) : a.svg;
@@ -19,12 +20,17 @@ globalThis.CM = globalThis.CM || {};
       return { key, img, w: Math.ceil(a.w * res), h: Math.ceil(a.h * res) };
     }));
     const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-    const out = { big: {}, frames: [] }, small = pics.filter((q) => !BIG.has(q.key)).sort((x, y) => y.h - x.h);
-    let x = 2, y = 2, row = 0;
-    for (const q of small) { if (x + q.w + 4 > 2048) { x = 2; y += row + 4; row = 0; } q.x = x; q.y = y; x += q.w + 4; row = Math.max(row, q.h); }
-    out.atlas = canvas(2048, y + row + 4);
-    const g = out.atlas.getContext('2d');
-    for (const q of small) { g.drawImage(q.img, q.x, q.y, q.w, q.h); out.frames.push([q.key, q.x, q.y, q.w, q.h]); }
+    const out = { big: {}, pages: [], frames: [] }, small = pics.filter((q) => !BIG.has(q.key)).sort((x, y) => y.h - x.h);
+    let x = 2, y = 2, row = 0, page = 0;
+    const heights = [];
+    for (const q of small) {
+      if (x + q.w + 4 > 2048) { x = 2; y += row + 4; row = 0; }
+      if (y + q.h + 4 > PAGE_H) { page++; x = 2; y = 2; row = 0; }
+      q.page = page; q.x = x; q.y = y; x += q.w + 4; row = Math.max(row, q.h); heights[page] = y + row + 4;
+    }
+    out.pages = heights.map((h) => canvas(2048, h));
+    const g = out.pages.map((c) => c.getContext('2d'));
+    for (const q of small) { g[q.page].drawImage(q.img, q.x, q.y, q.w, q.h); out.frames.push([q.key, q.page, q.x, q.y, q.w, q.h]); }
     for (const q of pics) if (BIG.has(q.key)) { const c = out.big[q.key] = canvas(q.w, q.h); c.getContext('2d').drawImage(q.img, 0, 0, q.w, q.h); }
     return out;
   };
@@ -34,13 +40,13 @@ globalThis.CM = globalThis.CM || {};
     init() {
       const T = CM.textures;
       for (const k in T.big) this.textures.addCanvas(k, T.big[k]);
-      const atlas = this.textures.addCanvas('atlas', T.atlas);
-      for (const [k, x, y, w, h] of T.frames) atlas.add(k, 0, x, y, w, h);
+      const pages = T.pages.map((c, i) => this.textures.addCanvas('atlas' + i, c));
+      for (const [k, i, x, y, w, h] of T.frames) { PAGE[k] = 'atlas' + i; pages[i].add(k, 0, x, y, w, h); }
     }
 
     /** Picture hanging from its own anchor point (see art.js) at x, y. */
     pic(key, x, y, scale = 1) {
-      const a = CM.ART[key], i = BIG.has(key) ? this.add.image(x, y, key) : this.add.image(x, y, 'atlas', key);
+      const a = CM.ART[key], i = BIG.has(key) ? this.add.image(x, y, key) : this.add.image(x, y, PAGE[key], key);
       i.key = key;
       return i.setOrigin(a.ox / a.w, a.oy / a.h).setScale(scale / RES).setDepth(y);
     }
@@ -50,9 +56,9 @@ globalThis.CM = globalThis.CM || {};
       this.sim = CM.sim;
       this.actors = new Map();
       this.cam = null;
-      // the store fills the whole screen: floor and wall go on far past the edges
-      this.add.tileSprite(700, 290, 5000, 3000, 'floor').setOrigin(0.5, 0).setTileScale(76 / 128).setDepth(-20);
-      this.add.tileSprite(700, 292, 5000, 2500, 'wall').setOrigin(0.5, 1).setTileScale(0.5).setDepth(-19);
+      // the store fills the whole screen: floor and wall go on far past the edges (made at half size and scaled up: Phaser makes a texture as big as each one)
+      this.add.tileSprite(700, 290, 2500, 1500, 'floor').setOrigin(0.5, 0).setScale(2).setTileScale(76 / 256).setDepth(-20);
+      this.add.tileSprite(700, 292, 2500, 1250, 'wall').setOrigin(0.5, 1).setScale(2).setTileScale(0.25).setDepth(-19);
       this.pic('front', 700, 292).setDepth(-5);
       this.pic('mat', 700, 316).setDepth(-4);
       // farms: bed, plots, plants, stand (a farm shows up when it opens)
@@ -428,7 +434,7 @@ globalThis.CM = globalThis.CM || {};
       if (e.type === 'stock') { const S = C.farms[e.f].stand; if (!who.moving) cat.look(who.y > S.y - 10 ? 'back' : 'side', S.x - who.x); cat.toss(); this.fly(C.farms[e.f].id, hand, this.slot(e.f, e.index), 0.8); if (!e.w) sfx.play('stock', e.index); }
       const barn = e.cow && this.farms[e.cow.f].stalls[e.cow.i];
       if (e.type === 'feed') { const T = e.cow.def.trough; if (!who.moving) cat.look('side', T.x - who.x || 1); cat.toss(); this.fly(C.farms[e.f].id, hand, { x: T.x, y: T.y - 40 }, 0.8); if (!e.w) sfx.play('stock', e.cow.feed); }
-      if (e.type === 'trash') { const T = C.trash; this.canOpen = this.time.now + 450; this.owner.look(p.y > T.y ? 'back' : p.y < T.rect.y ? 'front' : 'side', T.x - p.x || 1); this.owner.toss(); this.fly(C.farms[e.f].id, hand, { x: T.x, y: T.y - 56 }, 0.8); this.canHit = this.time.now; sfx.play('trash'); }
+      if (e.type === 'trash') { const T = C.trash; this.canOpen = this.time.now + 450; cat.look(who.y > T.y ? 'back' : who.y < T.rect.y ? 'front' : 'side', T.x - who.x || 1); cat.toss(); this.fly(C.farms[e.f].id, hand, { x: T.x, y: T.y - 56 }, 0.8); this.canHit = this.time.now; if (!e.w) sfx.play('trash'); }
       if (e.type === 'load') { const V = this.farms[e.machine.f], q = V.at(e.key === 'apples' ? 63 : 145, 20); if (!who.moving) cat.look('back'); cat.toss(); this.fly(C.farms[e.f].id, hand, q, 0.8); if (!e.w) sfx.play('stock', e.machine[e.key]); }
       if (e.type === 'iced') { const O = e.machine.def.output; this.fly('icecream', { x: e.machine.x - 22, y: e.machine.y - 45 }, { x: O.x, y: O.y - 60 }, 0.8); this.burst(O.x, O.y - 65, 'spark', 8, 55); sfx.play('milk'); }
       if (e.type === 'broke') { this.burst(e.machine.x - 20, e.machine.y - 100, 'puff', 10, 90); sfx.play('broke'); }

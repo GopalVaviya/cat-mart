@@ -23,8 +23,11 @@ globalThis.CM = globalThis.CM || {};
       });
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(t, (e) => { if (e.pointerId === id) release(); });
       area.addEventListener('contextmenu', (e) => e.preventDefault());
-      addEventListener('keydown', (e) => { if (MAP[e.code]) { keys.add(e.code); e.preventDefault(); } });
-      addEventListener('keyup', (e) => keys.delete(e.code));
+      addEventListener('keydown', (e) => {
+        if (!MAP[e.code] || e.ctrlKey || e.metaKey || e.altKey) return;   // with those it is a browser shortcut
+        keys.add(e.code); e.preventDefault();
+      });
+      addEventListener('keyup', (e) => { if (e.key === 'Meta' || /^Meta/.test(e.code)) keys.clear(); else keys.delete(e.code); });   // a Mac never reports keys released while Cmd is down
       addEventListener('blur', () => CM.Input.reset());
     },
     reset() { keys.clear(); release(); },

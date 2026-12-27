@@ -5,6 +5,8 @@ globalThis.CM = globalThis.CM || {};
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const distRect = (p, r) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h));
   const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+  /** Saved stamina: whoever slept (or broke) goes on doing so after a reload. Older saves have none: full. */
+  const rest = (d, full) => { const asleep = !!d.asleep; return { asleep, energy: asleep ? 0 : typeof d.energy === 'number' && Number.isFinite(d.energy) ? Math.max(0, Math.min(full, d.energy)) : full }; };
   const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 
   const MAX_LEVEL = 1 + sum(F, (f) => f.plots.length);
@@ -47,13 +49,13 @@ globalThis.CM = globalThis.CM || {};
         if (f.def.animal && f.trees[0]) {
           for (const c of f.trees) {   // one level for all cows
             const k = (c.i ? d.cow2 : d.cow) || {};
-            c.level = int(d.cow && d.cow.level, 1, c.def.levels.length); c.energy = this.skill(c).stamina;
+            c.level = int(d.cow && d.cow.level, 1, c.def.levels.length); Object.assign(c, rest(k, this.skill(c).stamina));
             c.feed = int(k.feed, 0, this.skill(c).bucket); c.milk = int(k.milk, 0, this.skill(c).bucket);
           }
         }
         if (f.def.machine && f.trees[0]) {
           const m = f.trees[0], k = d.machine || {};
-          m.level = int(k.level, 1, m.def.levels.length); m.energy = this.skill(m).run;
+          m.level = int(k.level, 1, m.def.levels.length); m.broken = !!k.broken; m.fix = m.broken ? int(k.fix * 100, 0, m.def.repair * 100) / 100 : 0; m.energy = rest({ asleep: m.broken, energy: k.energy }, this.skill(m).run).energy;
           for (const n of m.def.needs) m[n.key] = int(k[n.key], 0, this.skill(m)[n.key]);
           m.made = int(k.made, 0, this.skill(m).apples); m.mixing = !!k.mixing; m.t = m.mixing ? int(k.t * 100, 0, 99) / 100 : 0;
         }
@@ -63,7 +65,7 @@ globalThis.CM = globalThis.CM || {};
         const d = (Array.isArray(s.workers) && s.workers[i]) || {}, hired = !!d.hired && this.wanted(def);
         return { i, def, hired, level: hired ? int(d.level, 1, def.levels.length) : 1, carry: hired ? int(d.carry, 0, 99) : 0, item: def.job === 'icer' && d.item !== undefined ? int(d.item, 0, 3) : def.job === 'milker' && d.item === 0 ? 0 : def.farm, x: def.wait.x, y: def.wait.y, path: [], energy: 0, asleep: false, slept: 0, timer: 0, tree: null, drop: false, dx: 0, dy: 1, moving: false };
       });
-      for (const w of this.workers) w.energy = this.skill(w).stamina;
+      for (const w of this.workers) { Object.assign(w, rest((w.hired && s.workers[w.i]) || {}, this.skill(w).stamina)); if (w.asleep && w.def.post) { w.x = w.def.post.x; w.y = w.def.post.y; } }
       this.paid = {};
       for (const p of this.pads()) this.paid[p.id] = int(s.paid && s.paid[p.id], 0, p.price - 1);
       this.counterCash = int(s.counterCash, 0, 1e9);
@@ -128,8 +130,8 @@ globalThis.CM = globalThis.CM || {};
       for (const c of this.customers) if (c.state !== 'out') for (const o of c.orders) back[o.f] += o.has;
       return {
         v: 1, cash: this.cash, held: [...this.player.held],
-        farms: this.farms.map((f) => ({ trees: f.trees.length, stand: f.stand.owned, stock: Math.min(C.stand.cap, f.stand.stock + back[f.i]), cow: f.def.animal && f.trees[0] ? { level: f.trees[0].level, feed: f.trees[0].feed, milk: f.trees[0].milk } : undefined, cow2: f.def.animal && f.trees[1] ? { feed: f.trees[1].feed, milk: f.trees[1].milk } : undefined, machine: f.def.machine && f.trees[0] ? { level: f.trees[0].level, apples: f.trees[0].apples, milk: f.trees[0].milk, made: f.trees[0].made, mixing: f.trees[0].mixing, t: f.trees[0].t } : undefined })),
-        workers: this.workers.map((w) => ({ hired: w.hired, carry: w.carry, level: w.level, item: w.item })),
+        farms: this.farms.map((f) => ({ trees: f.trees.length, stand: f.stand.owned, stock: Math.min(C.stand.cap, f.stand.stock + back[f.i]), cow: f.def.animal && f.trees[0] ? { level: f.trees[0].level, feed: f.trees[0].feed, milk: f.trees[0].milk, energy: f.trees[0].energy, asleep: f.trees[0].asleep } : undefined, cow2: f.def.animal && f.trees[1] ? { feed: f.trees[1].feed, milk: f.trees[1].milk, energy: f.trees[1].energy, asleep: f.trees[1].asleep } : undefined, machine: f.def.machine && f.trees[0] ? { level: f.trees[0].level, apples: f.trees[0].apples, milk: f.trees[0].milk, made: f.trees[0].made, mixing: f.trees[0].mixing, t: f.trees[0].t, broken: f.trees[0].broken, fix: f.trees[0].fix, energy: f.trees[0].energy } : undefined })),
+        workers: this.workers.map((w) => ({ hired: w.hired, carry: w.carry, level: w.level, item: w.item, energy: w.energy, asleep: w.asleep })),
         owner: { level: this.player.level },
         naughtyIn: this.naughty ? 5 : Math.round(this.naughtyIn), counterCash: this.counterCash, paid: Object.assign({}, this.paid), stats: Object.assign({}, this.stats),
       };
@@ -433,7 +435,7 @@ globalThis.CM = globalThis.CM || {};
       const ripe = (t) => t.slots.some((g) => g >= 1), tree = () => near(trees.filter((t) => ripe(t) && dist(this.player, t) >= C.plot.reach), (t) => t);
       const inPails = sum(this.cows, (c) => c.milk), space = (n) => can[n.key] - m[n.key], load = (n) => Math.min(cap, can[n.key]);
       if (!w.carry) {   // what next
-        w.drop = false;
+        w.drop = w.away = false;
         const milkNow = inPails >= Math.min(cap, milk.use) || (inPails && !this.cows.some((c) => c.busy)), sellable = m.made && ice.stand.owned && ice.stand.stock < C.stand.cap;
         const pick = sellable && (m.made >= Math.min(cap, can.apples) || !m.busy) ? ice.i   // a full stack, or the machine stands still
           : m[apple.key] < apple.use && tree() ? apple.farm : m[milk.key] < milk.use && milkNow ? milk.farm   // the next ice cream needs it
@@ -460,7 +462,12 @@ globalThis.CM = globalThis.CM || {};
       if (need === apple && !w.drop && (!w.tree || !ripe(w.tree))) w.tree = tree();
       const cow = need === milk ? near(this.cows.filter((c) => c.milk), pail) : null, source = need === apple ? w.tree : cow;
       if (w.carry >= cap || (w.carry && (!source || w.carry >= space(need)))) { w.drop = true; w.tree = null; }
-      if (w.drop) {   // no room (the owner filled it): she waits beside the machine, it uses them up
+      if (w.drop) {
+        // no room (the owner filled it): she waits beside the machine while it uses them up. When it cannot, because the other
+        // thing is missing or its tray is full, she puts her load away and does that first; otherwise both would wait forever.
+        const other = need === apple ? milk : apple, found = other === milk ? inPails > 0 : !!tree();
+        if (space(need) <= 0 && ((m[other.key] < other.use && found) || (m.made >= can.apples && ice.stand.owned && ice.stand.stock < C.stand.cap))) w.away = true;
+        if (w.away) { this.putAway(w, need.farm, go); return; }
         if (!go(D.loadAt) || space(need) <= 0) return;
         w.carry--; m[need.key]++; w.timer = D.dropEvery;
         this.emit('load', { f: need.farm, machine: m, key: need.key, w });
@@ -472,6 +479,20 @@ globalThis.CM = globalThis.CM || {};
         w.tree.slots[slot] = 0; w.carry++; this.stats.picked++; w.timer = D.pickEvery;
         this.emit('pick', { f: apple.farm, tree: w.tree.i, slot, w });
       }
+    }
+
+    /** She brings what she carries (things of farm i) to its stand, or to the trash can when there is no room. */
+    putAway(w, i, go) {
+      const f = this.farms[i], S = f.stand, R = f.def.stand.rect, T = C.trash;
+      if (S.owned && S.stock < C.stand.cap) {
+        if (!go({ x: f.def.animal ? R.x + R.w + 32 : R.x - 32, y: R.y + R.h - 8 })) return;
+        S.stock++; this.stats.stocked++;
+        this.emit('stock', { f: i, index: S.stock - 1, w });
+      } else {
+        if (!go({ x: T.rect.x + T.rect.w + 30, y: T.y + 10 })) return;
+        this.emit('trash', { f: i, w });   // not in the stats: they tell if the owner knows the can
+      }
+      w.carry--; w.timer = w.def.dropEvery;
     }
 
     // ------------------------------------------------------------ cashier
