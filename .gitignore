@@ -7,7 +7,7 @@ package-lock.json
 
 # Tests and docs (kept on this computer only)
 tests/
-README.md
+*.md
 
 # Vercel local settings and secrets
 .vercel/
