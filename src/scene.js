@@ -7,6 +7,13 @@ globalThis.CM = globalThis.CM || {};
   const BIG = new Set(['floor', 'wall', 'front', 'garden']), PAGE = {};   // PAGE: picture -> the atlas page it is on
   const PAGE_H = 4000;   // older phones cannot show textures above 4096
   CM.RES = RES;
+  /** The outline of a box with round corners, 5 points per corner. Phaser's own fillRoundedRect makes hundreds: far too slow for bars that are drawn again in every frame. */
+  const roundBox = (g, x, y, w, h, r) => {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    const pts = [];
+    [[x + w - r, y + r], [x + w - r, y + h - r], [x + r, y + h - r], [x + r, y + r]].forEach(([cx, cy], q) => { for (let i = 0; i <= 4; i++) { const a = (q - 1 + i / 4) * Math.PI / 2; pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }); } });
+    return g.fillPoints(pts, true);
+  };
   /** Shows picture `key` on an existing image. */
   CM.tex = (img, key) => { if (img.key === key) return img; img.key = key; return BIG.has(key) ? img.setTexture(key) : img.setTexture(PAGE[key], key); };
 
@@ -198,13 +205,13 @@ globalThis.CM = globalThis.CM || {};
       while (v.parts.length < m.apples) { const i = v.parts.length, q = v.at(63 + [-17, 2, 18, -8, 11][i], [74, 76, 73, 57, 56][i]), a = this.pic('apple', q.x, q.y, 0.62).setDepth(y + 0.1 + i * 0.01); v.parts.push(a); }
       while (v.parts.length > m.apples) v.parts.pop().destroy();
       const J = v.at(113, 92), h = 60 * 0.9 * Math.min(1, m.milk / can.milk), wave = work ? Math.sin(time / 90) * 1.5 : 0;
-      v.juice.clear(); if (m.milk) v.juice.fillStyle(0xffffff).fillRoundedRect(J.x, J.y - h + wave, 64 * 0.9, h - wave, 6).fillStyle(0xcfe2f5).fillRect(J.x + 2, J.y - h + wave, 60 * 0.9, 3);
+      v.juice.clear(); if (m.milk) roundBox(v.juice.fillStyle(0xffffff), J.x, J.y - h + wave, 64 * 0.9, h - wave, 6).fillStyle(0xcfe2f5).fillRect(J.x + 2, J.y - h + wave, 60 * 0.9, 3);
       for (const k of ['apples', 'milk']) { const s = m[k] + '/' + can[k], t = v.labels[k]; if (t.text !== s) t.setText(s).setColor(m[k] >= can[k] ? '#23803c' : INK); }
       while (v.out.length < m.made) { const i = v.out.length, q = v.at(204 + (i % 3) * 21 + (i > 2 ? 10 : 0), i > 2 ? 157 : 163); v.out.push(this.pic('icecream', q.x, q.y, 0.74).setDepth(y + 0.1 + (i > 2 ? 0 : 0.05))); }
       while (v.out.length > m.made) v.out.pop().destroy();
       // the display: how far this ice cream is, or how far the repair is
       const D = v.at(31, 111), k = m.broken ? m.fix / m.def.repair : m.t;
-      v.panel.clear(); if (k > 0.03) v.panel.fillStyle(m.broken ? 0xffb52e : 0x7ff0b0).fillRoundedRect(D.x, D.y, 146 * 0.9 * Math.min(1, k), 16 * 0.9, 5);
+      v.panel.clear(); if (k > 0.03) roundBox(v.panel.fillStyle(m.broken ? 0xffb52e : 0x7ff0b0), D.x, D.y, 146 * 0.9 * Math.min(1, k), 16 * 0.9, 5);
       this.drawStamina(Object.assign(v.o || (v.o = {}), { x: P.x - 28, energy: m.energy, asleep: m.broken, hired: true, skill: { stamina: can.run } }), Object.assign(v.a || (v.a = { bar: v.bar, zzz: v.zzz }), { top: y - 188 }));
       if (m.broken && !CM.paused && (v.smoke -= dt) < 0) {
         v.smoke = 0.22; const i = this.pic('puff', P.x - 60 + Math.random() * 90, y - 110, 0.8).setOrigin(0.5).setTint(0x8a7f8c).setDepth(y + 1);
@@ -337,8 +344,8 @@ globalThis.CM = globalThis.CM || {};
       const k = Math.min(1, w.energy / (w.skill || this.sim.skill(w)).stamina), awake = w.hired && !w.asleep, x = w.x - 24, y = a.top - 8;
       a.bar.clear();
       if (awake) {
-        a.bar.fillStyle(0x53304a).fillRoundedRect(x - 2, y - 2, 52, 11, 5).fillStyle(0xfffdf6).fillRoundedRect(x, y, 48, 7, 3);
-        if (k > 0.02) a.bar.fillStyle(k > 0.5 ? 0x55c96b : k > 0.22 ? 0xffb52e : 0xf0453f).fillRoundedRect(x, y, Math.max(6, 48 * k), 7, 3);
+        roundBox(a.bar.fillStyle(0x53304a), x - 2, y - 2, 52, 11, 5); roundBox(a.bar.fillStyle(0xfffdf6), x, y, 48, 7, 3);
+        if (k > 0.02) roundBox(a.bar.fillStyle(k > 0.5 ? 0x55c96b : k > 0.22 ? 0xffb52e : 0xf0453f), x, y, Math.max(6, 48 * k), 7, 3);
       }
       a.zzz.setVisible(w.asleep);
       if (w.asleep) {
