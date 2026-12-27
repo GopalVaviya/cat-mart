@@ -499,7 +499,7 @@ globalThis.CM = globalThis.CM || {};
     /** She stays behind the register. Only selling makes her tired. */
     cashier(w, dt) {
       const P = w.def.post, there = this.walk(w, dt, this.skill(w).speed);
-      if (dist(w, P) > 1) { if (there) w.path = [P]; w.ready = false; return; }
+      if (dist(w, P) > 1) { if (there) w.path = this.route(w, P); w.ready = false; return; }
       w.busy = this.buyer() !== null;
       w.ready = !((w.busy || w.asleep) && this.tired(w, dt));
       if (!w.ready) w.busy = false;
@@ -585,7 +585,7 @@ globalThis.CM = globalThis.CM || {};
       const there = this.walk(n, dt, n.state === 'out' ? N.run : N.speed), S = this.farms[n.f].stand;
       if (n.state === 'out') { if (there) { this.naughty = null; this.naughtyIn = this.nextVisit(); } return; }
       if (dist(p, n) < (n.known ? N.catchReach : N.sneakReach) || (n.state === 'up' && distRect(p, this.farms[n.f].def.stand.rect) < N.reach)) {
-        n.state = 'out'; n.path = this.lanes(n, n.y < C.register.rect.y ? C.customer.door : C.customer.out);
+        n.state = 'out'; n.path = this.lanes(n, n.y < C.customer.mid ? C.customer.door : C.customer.out);
         const reward = n.known ? 0 : N.reward;   // caught while it was still sneaking
         this.cash += reward; this.stats.earned += reward;
         this.stats.chased++; this.emit('chased', { n, reward });
@@ -638,7 +638,7 @@ globalThis.CM = globalThis.CM || {};
     }
     /** A customer's way from a to b: only along the two lanes and through the gaps between the stands. */
     lanes(a, b) {
-      const { laneIn, laneOut, gaps } = C.customer, mid = C.register.rect.y, lane = (p) => (p.y < mid ? laneIn : laneOut), from = lane(a), to = lane(b), way = [];
+      const { laneIn, laneOut, gaps, mid } = C.customer, lane = (p) => (p.y < mid ? laneIn : laneOut), from = lane(a), to = lane(b), way = [];
       const side = (p, x) => p.x + Math.sign(x - p.x) * Math.min(50, Math.abs(x - p.x));   // a little beside the place, not through the one who waits there
       if (from === to) way.push({ x: side(a, b.x), y: from });
       else {

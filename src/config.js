@@ -6,9 +6,9 @@ globalThis.CM = globalThis.CM || {};
   const row = (x, y, prices) => prices.map((price, i) => ({ x: x + (i - (prices.length - 1) / 2) * 187 * SIZE, y, price }));
   /*
    * The map, top to bottom:
-   *   back wall:    trash can, milk stand            ice cream stand
-   *   (aisle)       customers come in here
-   *   middle row:   apple stand      register      potato stand
+   *   back wall:    trash can, milk stand   register   ice cream stand
+   *   (aisle)       customers come in and queue here
+   *   middle row:   apple stand   cashier's hiring place   potato stand
    *   (front lane)  customers leave here
    *   farms:        apple trees    hiring places   potato plants     each bed right below its own stand
    *   bottom:       cow      cow                   ice cream machine
@@ -89,7 +89,7 @@ globalThis.CM = globalThis.CM || {};
           { price: 300, carry: 4, speed: 210, pace: 'Medium', stamina: 180 },
         ] },
       // The cashier sells at the register, all by herself; the owner only collects the cash. perItem = seconds to scan one item.
-      { id: 'cashier', name: 'Cashier', job: 'cashier', farm: 0, after: { farm: 0, plants: 1 }, price: 150, pad: { x: 560, y: 640 }, wait: { x: 665, y: 634 }, post: { x: 756, y: 738 }, wakeReach: 80,
+      { id: 'cashier', name: 'Cashier', job: 'cashier', farm: 0, after: { farm: 0, plants: 1 }, price: 150, pad: { x: 660, y: 800 }, wait: { x: 765, y: 793 }, post: { x: 756, y: 370 }, wakeReach: 80,
         levels: [
           { price: 0, speed: 200, perItem: 0.9, pace: 'Slow', stamina: 45 },
           { price: 150, speed: 200, perItem: 0.65, pace: 'Little slow', stamina: 90 },
@@ -123,11 +123,11 @@ globalThis.CM = globalThis.CM || {};
     ],
 
     register: {
-      x: 710, y: 850,
-      rect: { x: 615, y: 775, w: 190, h: 70 },
-      serve: { x: 710, y: 736, r: 58 },   // the owner stands here (behind the counter) to sell
+      x: 710, y: 482,
+      rect: { x: 615, y: 407, w: 190, h: 70 },
+      serve: { x: 710, y: 368, r: 58 },   // the owner stands here (behind the counter) to sell
       reach: 48,                          // near the counter: collect the cash
-      line: { x: 710, y: 915, dx: -64 },
+      line: { x: 710, y: 547, dx: -64 },
       lineMax: 5,
       perItem: 0.3,                       // seconds to scan one item
     },
@@ -141,7 +141,8 @@ globalThis.CM = globalThis.CM || {};
       patience: 25,                       // with several products: seconds at an empty stand before giving up on that product
       door: { x: 1480, y: 618 }, out: { x: 1480, y: 970 },
       // they walk along the aisle behind the middle row (in), along the lane in front of it (out), and change between both in the gaps
-      laneIn: 618, laneOut: 970, gaps: [505, 915, 1290],
+      // mid = the middle row: whoever is above it uses laneIn, below it laneOut
+      mid: 775, laneIn: 618, laneOut: 970, gaps: [505, 915, 1290],
       // index = number of plants owned
       max: [0, 3, 4, 6, 7, 8, 9, 10, 10, 11, 12, 13],
       every: [0, 4, 3.2, 2.6, 2.1, 1.7, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2],
