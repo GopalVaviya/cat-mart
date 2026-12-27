@@ -1,0 +1,19 @@
+# Only the playable game is pushed: index.html, src/, vendor/
+
+# Dev packages
+node_modules/
+package.json
+package-lock.json
+
+# Tests and docs (kept on this computer only)
+tests/
+README.md
+
+# Vercel local settings and secrets
+.vercel/
+.env*
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db

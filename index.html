@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffe6c2">
+<title>Cat Mart</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="game"></div>
+<div id="stick" hidden><i></i></div>
+<div id="hud">
+  <div id="cashBox" class="pill"><svg viewBox="0 0 48 34"><rect x="3" y="4" width="42" height="25" rx="4" fill="#7ddb86" stroke="#53304a" stroke-width="3"/><ellipse cx="24" cy="16.500" rx="7" ry="6" fill="#d8ffd6"/></svg><b id="cash"></b></div>
+  <div id="goal" class="pill"><span id="lvl"></span><div id="goalMain"><div><span id="goalText"></span> <span id="goalNum"></span></div><div id="bar"><i id="fill"></i></div></div></div>
+  <div id="btns">
+    <button id="upBtn" class="pill" aria-label="Upgrades" hidden><svg viewBox="0 0 24 24"><path d="M12 3 L21 13 H16 V21 H8 V13 H3 Z" fill="#55c96b" stroke="#53304a" stroke-width="2.400" stroke-linejoin="round"/></svg></button>
+    <button id="menuBtn" class="pill" aria-label="Menu"><i></i><i></i><i></i></button>
+  </div>
+</div>
+<div id="test" hidden></div>
+<div id="toast"><b id="toastTitle"></b><span id="toastText"></span></div>
+<div id="menu" hidden><div class="card">
+  <h2>Paused</h2>
+  <p>Drag anywhere, or use WASD / arrow keys, to walk.</p>
+  <label>Sound <button id="soundBtn"></button></label>
+  <button id="resume">Keep playing</button>
+  <button id="restart">Start over</button>
+</div></div>
+<div id="up" hidden><div class="card">
+  <h2>Upgrades</h2>
+  <div id="upCash"></div>
+  <div id="upList"></div>
+  <button id="upClose">Keep playing</button>
+</div></div>
+<div id="boot">Cat Mart</div>
+<script src="vendor/phaser.min.js"></script>
+<script src="vendor/font.js"></script>
+<script src="src/config.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/art.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/input.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/rig.js"></script>
+<script src="src/scene.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
